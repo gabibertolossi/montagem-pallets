@@ -176,7 +176,7 @@ const PW=120,PD=100,PH=15;
 let CONT='';
 let DATA=[];
 // produção: o app abre esta página com ?sku=&lote=&L=&W=&H=&q=&kg=&ti=&hi=&pal=
-const U=new URLSearchParams(location.search);
+const U=new URLSearchParams(location.hash.length>1?location.hash.slice(1):location.search);
 if(U.get('j')){try{DATA=JSON.parse(U.get('j')).map(o=>{const r={};for(const k in o){const v=o[k];if(v===null||v===''||((k==='ti'||k==='hi'||k==='pal'||k==='kg')&&!v))continue;r[k]=v}r.sku=String(r.sku||'');r.lote=String(r.lote||'');return r});CONT=U.get('c')||''}catch(e){}}
 else if(U.get('d')){try{const t=atob(U.get('d').replace(/-/g,'+').replace(/_/g,'/'));DATA=JSON.parse(decodeURIComponent(escape(t)));CONT=U.get('c')||''}catch(e){}}
 else if(U.get('L')){const n=k=>U.get(k)?+U.get(k):undefined;DATA.unshift({sku:U.get('sku')||'Produto',lote:U.get('lote')||'',L:n('L'),W:n('W'),H:n('H'),q:n('q')||1,kg:n('kg')||0,ti:n('ti'),hi:n('hi'),pal:n('pal')})}
