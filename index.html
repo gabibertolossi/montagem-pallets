@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montagem de pallet 3D</title>
+<meta name="claude:search" content="Simulador 3D de montagem de pallet: escolha um produto e veja o pallet montado caixa a caixa, gire com o dedo, veja cada camada de cima e quantos pallets são necessários. Parece um configurador de paletização profissional, com pallet preto, caixas de papelão e régua de altura.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f7f8,#1c1d20);--ink:light-dark(#111214,#eceef0);--mut:light-dark(#5d6168,#9a9fa7);--line:light-dark(#d2d4d8,#2c2e33);--acc:#ff4f00;--ok:light-dark(#137a3a,#3fbf6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;padding:18px clamp(16px,3vw,32px) 12px;max-width:1400px;margin:0 auto}
+.sub{color:var(--mut);font-size:15px;margin-top:4px}
+.pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,input[type=number]{background:var(--panel);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;font-size:16px}
+select{min-width:220px;font-weight:600}
+#cont{font-weight:600;color:var(--acc);margin:0 0 2px}
+.btn.big{height:auto;min-height:52px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:6px 16px;font-size:16px}.btn.big small{font-size:12px;font-weight:500;opacity:.9}
+input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;font-size:16px;width:150px}
+</style>
+<div id="demo" hidden style="background:#ff4f00;color:#fff;padding:10px clamp(16px,3vw,32px);font-weight:600;text-align:center">Exemplo com caixas fictícias. No app, o botão "Montagem em pallets" abre esta página com os itens do container.</div>
+<header>
+ <div><div class="sub" id="cont">Montagem em pallets</div><h1 id="ttl">Montagem do pallet</h1><div class="sub" id="sub">Escolha o produto para ver como montar</div></div>
+ <div class="pick">
+  <input type="search" id="q" placeholder="Buscar SKU" aria-label="Buscar SKU">
+  <select id="sel" aria-label="Produto"></select>
+  <button class="btn go big" id="printBtn">Imprimir plaquinhas<small id="printInfo"></small></button>
+ </div>
+</header>
+
+<style>
+main{max-width:1400px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:radial-gradient(ellipse at 50% 30%,light-dark(#ffffff,#26282d),light-dark(#dcdee2,#101113));border-radius:18px;overflow:hidden;height:min(72vh,680px);min-height:420px;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#cv:active{cursor:grabbing}
+.hud{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.chip{background:light-dark(rgba(255,255,255,.86),rgba(20,21,23,.82));backdrop-filter:blur(6px);border-radius:10px;padding:6px 10px;font-size:14px;font-weight:600;width:max-content}
+.chip b{color:var(--acc)}
+.hint{position:absolute;right:14px;top:14px;font-size:13px;color:var(--mut);background:light-dark(rgba(255,255,255,.7),rgba(20,21,23,.7));border-radius:8px;padding:5px 9px;pointer-events:none}
+.bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:light-dark(rgba(255,255,255,.9),rgba(20,21,23,.86));backdrop-filter:blur(8px);border-radius:14px;padding:8px}
+.btn{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-weight:600;cursor:pointer;font-size:15px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.go{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.lay{display:flex;align-items:center;gap:8px;flex:1 1 220px;font-size:14px;font-weight:600}
+.lay input{flex:1;accent-color:var(--acc);height:44px}
+.prog{position:absolute;left:14px;bottom:76px;font-size:14px;font-weight:600;background:var(--acc);color:#fff;border-radius:8px;padding:4px 10px;display:none}
+</style>
+<main>
+<section>
+ <div class="stage" id="stage">
+  <canvas id="cv" aria-label="Pallet em 3D: arraste para girar, pinça para zoom"></canvas>
+  <div class="hud" id="hud"></div>
+  <div class="hint" id="hint">Carregando 3D…</div>
+  <div class="prog" id="prog"></div>
+  <div class="bar">
+   <button class="btn go" id="play">▶ Montar</button>
+   <div class="lay"><span>Camadas</span><input type="range" id="lv" min="1" max="5" value="5" aria-label="Ver até a camada"><span id="lvt">5/5</span></div>
+   <button class="btn" id="exp">Separar camadas</button>
+   <button class="btn" id="top">De cima</button>
+   <button class="btn" id="rot">Girar sozinho</button>
+  </div>
+ </div>
+</section>
+
+<style>
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border-radius:16px;padding:16px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.k{font-size:13px;color:var(--mut)}
+.v{font-size:26px;font-weight:700;line-height:1.1}
+.v small{font-size:15px;font-weight:600;color:var(--mut)}
+.v.acc{color:var(--acc)}
+.hbar{height:10px;border-radius:6px;background:var(--line);margin-top:8px;position:relative;overflow:hidden}
+.hbar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:6px}
+.hbar.over i{background:#d12a1f}
+.pals{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pals button{min-width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.pals button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.maps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.maps figure{margin:0}
+.maps svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:10px}
+.maps figcaption{font-size:13px;color:var(--mut);margin-top:4px;text-align:center}
+.pats{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pats button{height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer;font-size:14px}
+.pats button.on{background:var(--ink);color:var(--bg)}
+.pats button:disabled{opacity:.35;cursor:default}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.grid2 label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+.grid2 input{width:100%}
+</style>
+<aside>
+ <div class="card">
+  <div class="big">
+   <div><div class="k">Por camada</div><div class="v" id="sTi">–</div></div>
+   <div><div class="k">Camadas</div><div class="v" id="sHi">–</div></div>
+   <div><div class="k">Caixas por pallet</div><div class="v acc" id="sPer">–</div></div>
+   <div><div class="k">Pallets (plaquinhas)</div><div class="v" id="sN">–</div></div>
+  </div>
+  <div style="margin-top:14px"><div class="k" id="sH">Altura</div><div class="hbar" id="hb"><i id="hbi"></i></div></div>
+  <div class="big" style="margin-top:12px">
+   <div><div class="k">Peso do pallet</div><div class="v" id="sKg" style="font-size:20px">–</div></div>
+   <div><div class="k">Base ocupada</div><div class="v" id="sOc" style="font-size:20px">–</div></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="k">Pallet</div>
+  <div class="pals" id="pals"></div>
+  <p class="note" id="palNote"></p>
+ </div>
+ <div class="card">
+  <div class="k">Como montar cada camada</div>
+  <div class="maps" id="maps"></div>
+  <div class="k" style="margin-top:12px">Padrão de montagem</div>
+  <div class="pats" id="pats"></div>
+  <p class="note" id="patNote"></p>
+ </div>
+ <div class="card">
+  <details>
+   <summary>Medidas e regras</summary>
+   <div class="grid2">
+    <label>Comprimento cx (cm)<input type="number" id="iL" step="0.5"></label>
+    <label>Largura cx (cm)<input type="number" id="iW" step="0.5"></label>
+    <label>Altura cx (cm)<input type="number" id="iH" step="0.5"></label>
+    <label>Caixas (volumes)<input type="number" id="iQ"></label>
+    <label>Peso cx (kg)<input type="number" id="iKg" step="0.1"></label>
+    <label>Altura máx. (cm)<input type="number" id="iMax" value="200"></label>
+    <label>Máx. caixas empilhadas<input type="number" id="iMC" value="5"></label>
+    <label>Por camada (cadastro)<input type="number" id="iTi"></label>
+   </div>
+   <p class="note">Pallet PBR 120 × 100 cm, 15 cm de altura. As medidas vêm do packing list e do cadastro do produto.</p>
+  </details>
+ </div>
+</aside>
+</main>
+
+
+<style>
+#pv{position:fixed;inset:0;background:rgba(10,11,12,.72);z-index:50;display:none;overflow:auto;padding:20px}
+#pv.on{display:block}
+.pvh{max-width:960px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border-radius:14px;padding:12px 14px}
+.pvh b{font-size:18px}
+.sheet{container-type:inline-size;width:min(960px,100%);aspect-ratio:297/210;margin:0 auto 14px;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.plq{border:1px dashed #9ca3af;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#000;font-family:'Arial Black',Arial,sans-serif;font-weight:900;text-align:center;overflow:hidden;padding:0 4%}
+.plq .s{line-height:1.02}.plq .l{margin-top:2%;line-height:1}
+#pvMsg{font-size:13px;color:var(--mut);max-width:960px;margin:0 auto 10px}
+@media print{@page{size:A4 landscape;margin:0}body>*:not(#pv){display:none!important}#pv{position:static;display:block;background:none;padding:0;overflow:visible}.pvh,#pvMsg{display:none}.sheet{width:297mm;height:210mm;aspect-ratio:auto;margin:0;box-shadow:none;page-break-after:always;break-after:page}}
+</style>
+<div id="pv" role="dialog" aria-label="Plaquinhas para imprimir">
+ <div class="pvh"><div><b id="pvT"></b><div class="k" id="pvS"></div></div><div style="display:flex;gap:8px"><button class="btn go" id="pvPrint">Imprimir</button><button class="btn" id="pvClose">Fechar</button></div></div>
+ <p id="pvMsg"></p>
+ <div id="pvPages"></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $=id=>document.getElementById(id);
+const PW=120,PD=100,PH=15;
+// Container 33: medidas do packing list / formação, peso bruto por volume, montagem do cadastro
+let CONT='';
+let DATA=[];
+// produção: o app abre esta página com ?sku=&lote=&L=&W=&H=&q=&kg=&ti=&hi=&pal=
+const U=new URLSearchParams(location.search);
+if(U.get('d')){try{const t=atob(U.get('d').replace(/-/g,'+').replace(/_/g,'/'));DATA=JSON.parse(decodeURIComponent(escape(t)));CONT=U.get('c')||''}catch(e){}}
+else if(U.get('L')){const n=k=>U.get(k)?+U.get(k):undefined;DATA.unshift({sku:U.get('sku')||'Produto',lote:U.get('lote')||'',L:n('L'),W:n('W'),H:n('H'),q:n('q')||1,kg:n('kg')||0,ti:n('ti'),hi:n('hi'),pal:n('pal')})}
+
+/* ---------- padrões de camada ---------- */
+// cada caixa: {x,y,w,d} em cm, origem no canto do pallet; layout centralizado depois
+function center(bx){if(!bx.length)return bx;const x0=Math.min(...bx.map(b=>b.x)),y0=Math.min(...bx.map(b=>b.y)),x1=Math.max(...bx.map(b=>b.x+b.w)),y1=Math.max(...bx.map(b=>b.y+b.d));const dx=(PW-(x1-x0))/2-x0,dy=(PD-(y1-y0))/2-y0;return bx.map(b=>({...b,x:b.x+dx,y:b.y+dy}))}
+function column(a,b){const out=[];for(const[w,d] of [[a,b],[b,a]]){const c=Math.floor(PW/w),r=Math.floor(PD/d);if(c*r)out.push({name:'Coluna',kind:'col',boxes:(()=>{const s=[];for(let j=0;j<r;j++)for(let i=0;i<c;i++)s.push({x:i*w,y:j*d,w,d});return s})(),alt:'same'})}return out}
+function rows(a,b){// fileiras deitadas e em pé misturadas: i fileiras (w=a,d=b) + j fileiras (w=b,d=a)
+ const out=[],cA=Math.floor(PW/a),cB=Math.floor(PW/b);
+ for(let i=0;i*b<=PD;i++){const j=Math.floor((PD-i*b)/a);if(!i||!j)continue;if(Math.abs(cA*a-cB*b)>8)continue;
+  const mk=(order)=>{const s=[];let y=0;for(const t of order){const w=t?a:b,d=t?b:a,c=t?cA:cB;const ox=(PW-c*w)/2;for(let k=0;k<c;k++)s.push({x:ox+k*w,y,w,d});y+=d}return s};
+  const o1=[...Array(i).fill(1),...Array(j).fill(0)],o2=[...o1].reverse();
+  out.push({name:'Fileiras amarradas',kind:'row',boxes:mk(o1),boxes2:mk(o2),alt:'swap'})}
+ return out}
+function pinwheel(a,b){// catavento: 4 blocos girados em volta do centro
+ const out=[];
+ for(let n=1;n<=6;n++)for(let m=1;m<=6;m++)for(let p=1;p<=6;p++)for(let q=1;q<=6;q++){
+  const wH=n*a,hH=m*b,wV=p*b,hV=q*a;
+  if(wH+wV>PW||hH+hV>PD)continue;
+  const hole=Math.abs(wH-wV)*Math.abs(hH-hV);if(hole>a*b*0.6)continue;
+  const s=[],blk=(x0,y0,nx,ny,w,d)=>{for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)s.push({x:x0+i*w,y:y0+j*d,w,d})};
+  blk(0,0,n,m,a,b);blk(wH,0,p,q,b,a);blk(wV,hV,n,m,a,b);blk(0,hH,p,q,b,a);
+  out.push({name:'Catavento',kind:'pin',boxes:s,alt:'mirror'})}
+ return out}
+function score(c){const bx=c.boxes;const x0=Math.min(...bx.map(b=>b.x)),y0=Math.min(...bx.map(b=>b.y)),x1=Math.max(...bx.map(b=>b.x+b.w)),y1=Math.max(...bx.map(b=>b.y+b.d));return{n:bx.length,fill:bx.reduce((s,b)=>s+b.w*b.d,0)/((x1-x0)*(y1-y0)),ext:[x1-x0,y1-y0]}}
+function trimTo(c,n){// mantém só n caixas formando bloco fechado: corta fileiras inteiras e, na última, centraliza
+ if(c.boxes.length<=n)return c;
+ const byRow={};for(const b of c.boxes)(byRow[b.y.toFixed(1)]??=[]).push(b);
+ const rowsY=Object.keys(byRow).sort((p,q)=>p-q);let left=n,s=[];
+ for(const y of rowsY){const r=byRow[y].sort((p,q)=>p.x-q.x);if(left<=0)break;if(r.length<=left){s.push(...r);left-=r.length}else{const w=r[0].w,ox=(PW-left*w)/2;for(let k=0;k<left;k++)s.push({...r[0],x:ox+k*w});left=0}}
+ return {...c,boxes:s,boxes2:undefined,alt:'same',trim:true}}
+function patterns(L,W){
+ let all=[...column(L,W),...rows(L,W),...pinwheel(L,W)].map(c=>({...c,boxes:center(c.boxes),boxes2:c.boxes2?center(c.boxes2):undefined}));
+ // remove duplicados por nome+quantidade
+ const seen=new Set();all=all.filter(c=>{const k=c.kind+c.boxes.length;if(seen.has(k))return false;seen.add(k);return true});
+ return all}
+function plan(p){
+ const maxH=+$('iMax').value||200,maxC=+$('iMC').value||5,usable=maxH-PH;
+ if(p.pal){const w=Math.min(p.L,PW),d=Math.min(p.W,PD);return{orient:[p.L,p.W,p.H],pats:[{name:'Pallet pronto',kind:'pal',boxes:center([{x:0,y:0,w,d}]),alt:'same'}],ti:1,hi:1,per:1,note:'Já chega paletizado: é só identificar com a plaquinha.'}}
+ const ors=[[p.L,p.W,p.H],[p.L,p.H,p.W],[p.W,p.H,p.L]];
+ let best=null;
+ for(const[a,b,h] of ors){
+  const hiMax=Math.min(maxC,Math.floor(usable/h));if(hiMax<1)continue;
+  const hi=p.hi?Math.min(p.hi,hiMax):hiMax;if(p.hi&&p.hi>hiMax)continue;
+  let pats=patterns(a,b);if(!pats.length)continue;
+  let use;
+  if(p.ti){const ex=pats.filter(c=>c.boxes.length===p.ti);use=ex.length?ex:pats.filter(c=>c.boxes.length>p.ti).sort((x,y)=>x.boxes.length-y.boxes.length).slice(0,1).map(c=>trimTo(c,p.ti));if(!use.length)continue}
+  else{const mx=Math.max(...pats.map(c=>c.boxes.length));use=pats.filter(c=>c.boxes.length>=mx)}
+  const rank={row:0,col:1,pin:2};use.sort((x,y)=>(rank[x.kind]-rank[y.kind])||(score(y).fill-score(x).fill));
+  const ti=use[0].boxes.length;
+  best={orient:[a,b,h],pats:use,ti,hi,per:ti*hi,up:h===p.H};
+  break}
+ if(!best)return null;
+ best.note=best.up?'Caixa em pé, com a seta para cima.':'Caixas deitadas de lado, como o estoque monta hoje.';
+ return best}
+
+/* ---------- 3D ---------- */
+const cv=$('cv'),stage=$('stage');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:false});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+const S=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,1,5000);cam.position.set(260,230,300);
+const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=Math.PI*0.49;ctl.minDistance=120;ctl.maxDistance=900;ctl.target.set(0,90,0);ctl.autoRotateSpeed=1.4;
+S.add(new THREE.HemisphereLight(0xffffff,0x8a8f99,1.15));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(180,360,140);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:200,bottom:-200,near:10,far:900});sun.shadow.bias=-0.0004;S.add(sun);
+const fill=new THREE.DirectionalLight(0xffeedd,.55);fill.position.set(-200,120,-160);S.add(fill);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(420,64),new THREE.ShadowMaterial({opacity:.22}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;S.add(ground);
+
+// textura de papelão com fita, etiqueta e seta
+function cardTex(w,h,sku,lote,face){
+ const c=document.createElement('canvas'),k=4;c.width=Math.max(64,Math.round(w*k));c.height=Math.max(64,Math.round(h*k));const g=c.getContext('2d');
+ const gr=g.createLinearGradient(0,0,c.width,c.height);gr.addColorStop(0,'#cfa36a');gr.addColorStop(1,'#bf9157');g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);
+ for(let i=0;i<c.width*c.height/350;i++){g.fillStyle=`rgba(${90+Math.random()*40},${60+Math.random()*30},20,${Math.random()*.06})`;g.fillRect(Math.random()*c.width,Math.random()*c.height,2,2)}
+ if(face==='top'){g.fillStyle='rgba(196,170,120,.95)';g.fillRect(0,c.height*0.44,c.width,c.height*0.12);g.strokeStyle='rgba(120,90,50,.35)';g.lineWidth=2;g.beginPath();g.moveTo(0,c.height/2);g.lineTo(c.width,c.height/2);g.stroke()}
+ else{
+  g.fillStyle='#232528';g.fillRect(0,c.height-c.height*0.12,c.width,c.height*0.12);
+  const lw=Math.min(c.width*0.46,180),lh=Math.min(c.height*0.32,90);g.fillStyle='#fbfaf6';g.fillRect(c.width*0.07,c.height*0.12,lw,lh);
+  g.fillStyle='#111';g.font=`700 ${Math.round(lh*0.36)}px Geist,Arial`;g.fillText(sku,c.width*0.07+8,c.height*0.12+lh*0.45,lw-14);
+  g.font=`500 ${Math.round(lh*0.22)}px Geist,Arial`;g.fillText('Lote '+lote,c.width*0.07+8,c.height*0.12+lh*0.82,lw-14);
+  if(face==='side'){const ax=c.width*0.84,ay=c.height*0.2,al=Math.min(c.height*0.4,90);g.strokeStyle='#222';g.lineWidth=Math.max(3,al*0.08);g.beginPath();g.moveTo(ax,ay+al);g.lineTo(ax,ay);g.stroke();g.beginPath();g.moveTo(ax-al*0.2,ay+al*0.22);g.lineTo(ax,ay);g.lineTo(ax+al*0.2,ay+al*0.22);g.stroke()}
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+let boxMats=null;
+function makeMats(a,b,h,sku,lote,upright){
+ // ordem de faces do BoxGeometry: +x,-x,+y,-y,+z,-z ; a=x, h=y, b=z
+ const side1=cardTex(b,h,sku,lote,upright?'side':'flat'),side2=cardTex(a,h,sku,lote,upright?'side':'flat'),top=cardTex(a,b,'','','top');
+ const m=t=>new THREE.MeshStandardMaterial({map:t,roughness:.86,metalness:0});
+ return[m(side1),m(side1),m(top),m(top),m(side2),m(side2)]}
+const palletG=new THREE.Group();S.add(palletG);
+(function buildPallet(){
+ const mat=new THREE.MeshStandardMaterial({color:0x1d1f22,roughness:.55,metalness:.05});
+ const deck=new THREE.Mesh(new RoundedBoxGeometry(PW,3.5,PD,2,1.2),mat);deck.position.y=PH-1.75;deck.castShadow=deck.receiveShadow=true;palletG.add(deck);
+ const grid=new THREE.Mesh(new THREE.BoxGeometry(PW-6,0.4,PD-6),new THREE.MeshStandardMaterial({color:0x2a2d31,roughness:.7}));grid.position.y=PH+0.05;palletG.add(grid);
+ for(const x of[-PW/2+8,0,PW/2-8])for(const z of[-PD/2+8,0,PD/2-8]){const f=new THREE.Mesh(new RoundedBoxGeometry(14,PH-6,14,2,1.5),mat);f.position.set(x,(PH-6)/2+2.5,z);f.castShadow=true;palletG.add(f)}
+ for(const z of[-PD/2+8,0,PD/2-8]){const r=new THREE.Mesh(new RoundedBoxGeometry(PW,2.5,14,2,1),mat);r.position.set(0,1.25,z);r.castShadow=true;palletG.add(r)}
+})();
+const loadG=new THREE.Group();S.add(loadG);
+// régua de altura e limite
+const guideG=new THREE.Group();S.add(guideG);
+function label(txt,col='#111'){const c=document.createElement('canvas');c.width=256;c.height=72;const g=c.getContext('2d');g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.roundRect(4,8,248,56,12);g.fill();g.fillStyle=col;g.font='700 34px Geist,Arial';g.textAlign='center';g.fillText(txt,128,48);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,toneMapped:false}));s.scale.set(50,14,1);s.renderOrder=10;return s}
+function guides(total,maxH){
+ guideG.clear();
+ const x=-PW/2-14,z=PD/2+6;
+ const line=(y1,y2,c)=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,y1,z),new THREE.Vector3(x,y2,z)]);guideG.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:c})))};
+ line(0,total,0x111111);
+ for(const y of[0,total]){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-4,y,z),new THREE.Vector3(x+4,y,z)]);guideG.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0x111111})))}
+ const l=label((total/100).toFixed(2).replace('.',',')+' m');l.position.set(x-20,total/2,z);guideG.add(l);
+ const lim=new THREE.Mesh(new THREE.PlaneGeometry(PW+24,PD+24),new THREE.MeshBasicMaterial({color:0xff4f00,transparent:true,opacity:.08,side:THREE.DoubleSide,depthWrite:false}));lim.rotation.x=-Math.PI/2;lim.position.y=maxH;guideG.add(lim);
+ const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(PW+24,PD+24)),new THREE.LineBasicMaterial({color:0xff4f00}));e.rotation.x=-Math.PI/2;e.position.y=maxH;guideG.add(e);
+ const ll=label('limite '+(maxH/100).toFixed(2).replace('.',',')+' m','#d43c00');ll.position.set(PW/2+10,maxH+7,-PD/2);guideG.add(ll)}
+
+/* ---------- estado ---------- */
+let cur=null,P=null,patIdx=0,palIdx=0,explode=0,expT=0,meshes=[],anim=null,showUpTo=99;
+function fmt(n){return n.toLocaleString('pt-BR',{maximumFractionDigits:1})}
+function layersFor(pallet){// caixas no pallet palIdx
+ const tot=cur.q,per=P.per,start=pallet*per,n=Math.min(per,tot-start);return n}
+function layerBoxes(k){const pt=P.pats[patIdx];if(k%2===1){if(pt.alt==='swap'&&pt.boxes2)return pt.boxes2;if(pt.alt==='mirror')return pt.boxes.map(b=>({...b,x:PW-b.x-b.w,y:PD-b.y-b.d}))}return pt.boxes}
+function build(){
+ loadG.clear();meshes=[];
+ const[a,b,h]=P.orient,pt=P.pats[patIdx];
+ const n=layersFor(palIdx);
+ const geoA=new RoundedBoxGeometry(1,1,1,2,0.012);
+ let placed=0;
+ for(let k=0;k<P.hi&&placed<n;k++){
+  for(const bx of layerBoxes(k)){if(placed>=n)break;
+   const rot=Math.abs(bx.w-a)>0.01;// caixa girada 90° no plano
+   const mats=rot?matsR:matsN;
+   const m=new THREE.Mesh(geoA,mats);
+   m.scale.set(bx.w-0.25,h-0.25,bx.d-0.25);
+   m.position.set(bx.x+bx.w/2-PW/2,PH+k*h+h/2,bx.y+bx.d/2-PD/2);
+   m.castShadow=m.receiveShadow=true;m.userData={k,base:m.position.y,i:placed};
+   loadG.add(m);meshes.push(m);placed++}}
+ applyVis();
+}
+let matsN,matsR;
+function applyVis(){for(const m of meshes){m.visible=m.userData.k<showUpTo&&(!anim||m.userData.i<anim.shown);m.position.y=m.userData.base+explode*m.userData.k*22+(anim&&m.userData.i===anim.shown-1?anim.drop:0)}}
+function select(i){
+ cur=DATA[i];readInputs(true);compute()}
+function readInputs(fromData){
+ const f=[['iL','L'],['iW','W'],['iH','H'],['iQ','q'],['iKg','kg'],['iTi','ti']];
+ if(fromData){for(const[id,k] of f)$(id).value=cur[k]??''}
+ else{for(const[id,k] of f){const v=$(id).value;cur[k]=v===''?undefined:+v}}}
+function compute(){
+ P=plan(cur);patIdx=0;palIdx=0;
+ if(!P){$('sub').textContent='Essa caixa não cabe no pallet com essas regras';loadG.clear();return}
+ const[a,b,h]=P.orient;
+ matsN=makeMats(a,b,h,cur.sku,cur.lote,P.up);matsR=makeMats(b,a,h,cur.sku,cur.lote,P.up);
+ refresh()}
+function refresh(){
+ const[a,b,h]=P.orient,n=Math.ceil(cur.q/P.per),maxH=+$('iMax').value||200;
+ const per=P.per,hiUsed=Math.min(P.hi,Math.ceil(layersFor(palIdx)/P.ti));
+ const total=PH+(cur.pal?P.orient[2]:hiUsed*h);
+ $('ttl').textContent=cur.sku;$('sub').textContent=`Lote ${cur.lote} · ${fmt(cur.q)} ${cur.q===1?'volume':'volumes'} · caixa ${fmt(cur.L)} × ${fmt(cur.W)} × ${fmt(cur.H)} cm`;
+ $('sTi').textContent=P.ti;$('sHi').textContent=P.hi;$('sPer').textContent=per;$('sN').textContent=n;
+ $('sH').innerHTML=`Altura do pallet montado: <b>${(total/100).toFixed(2).replace('.',',')} m</b> de ${(maxH/100).toFixed(2).replace('.',',')} m`;
+ $('hbi').style.width=Math.min(100,total/maxH*100)+'%';$('hb').classList.toggle('over',total>maxH);
+ const kg=(cur.kg||0)*layersFor(palIdx)+20;$('sKg').innerHTML=cur.kg?`${fmt(kg)} <small>kg</small>`:'–';
+ const pt=P.pats[patIdx];$('sOc').innerHTML=`${Math.round(pt.boxes.reduce((s,x)=>s+x.w*x.d,0)/(PW*PD)*100)} <small>%</small>`;
+ $('pals').innerHTML=Array.from({length:n},(_,i)=>`<button class="${i===palIdx?'on':''}" data-i="${i}">${i+1}</button>`).join('');
+ const nb=layersFor(palIdx);$('palNote').textContent=`Pallet ${palIdx+1} de ${n}: ${nb} ${nb===1?'volume':'caixas'}${nb<per?' (pallet incompleto, camada de cima parcial)':''}.`;
+ $('pats').innerHTML=P.pats.map((c,i)=>`<button class="${i===patIdx?'on':''}" data-i="${i}">${c.name}</button>`).join('');
+ $('patNote').textContent=P.note+(pt.trim?' Última fileira centralizada para fechar a quantidade do cadastro.':pt.alt!=='same'?' Uma camada para cada lado, para o pallet ficar travado.':'');
+ maps();
+ $('lv').max=P.hi;$('lv').value=P.hi;showUpTo=99;$('lvt').textContent=`${P.hi}/${P.hi}`;
+ hud();build();guides(total,maxH);frame(total)}
+function hud(){const[a,b,h]=P.orient;$('hud').innerHTML=`<span class="chip">${P.ti} × ${P.hi} = <b>${P.per}</b> por pallet</span><span class="chip">Caixa ${fmt(a)} × ${fmt(b)} × ${fmt(h)} cm (alt.)</span>`}
+function maps(){
+ const one=(k,t)=>{const bx=layerBoxes(k),s=2.2;let i=0;
+  const r=bx.map(b=>{i++;return`<rect x="${b.x*s}" y="${b.y*s}" width="${b.w*s}" height="${b.d*s}" rx="2" fill="#cfa36a" stroke="#6b4f2a" stroke-width="1.2"/><text x="${(b.x+b.w/2)*s}" y="${(b.y+b.d/2)*s+5}" text-anchor="middle" font-size="${Math.min(15,b.w*s/3)}" font-weight="700" fill="#3a2a12">${i}</text>`}).join('');
+  return`<figure><svg viewBox="-6 -6 ${PW*s+12} ${PD*s+12}" role="img" aria-label="${t}"><rect x="0" y="0" width="${PW*s}" height="${PD*s}" rx="4" fill="#24272b"/>${r}</svg><figcaption>${t}</figcaption></figure>`};
+ $('maps').innerHTML=P.hi>1&&P.pats[patIdx].alt!=='same'?one(0,'Camadas 1, 3, 5')+one(1,'Camadas 2, 4'):one(0,P.hi>1?'Todas as camadas':'Camada única')}
+function frame(total){const t=Math.max(total,60);ctl.target.set(0,t/2,0);const d=Math.max(380,t*2.3+140);const dir=cam.position.clone().sub(ctl.target).normalize();cam.position.copy(ctl.target.clone().add(dir.multiplyScalar(d)))}
+
+/* ---------- animação de montagem ---------- */
+function play(){
+ if(anim){anim=null;$('play').textContent='▶ Montar';$('prog').style.display='none';applyVis();return}
+ showUpTo=99;$('lv').value=P.hi;$('lvt').textContent=`${P.hi}/${P.hi}`;
+ anim={shown:0,t:0,drop:60};$('play').textContent='■ Parar';$('prog').style.display='block'}
+function stepAnim(dt){
+ if(!anim)return;
+ anim.drop=Math.max(0,anim.drop-dt*260);
+ if(anim.drop<=0){anim.t+=dt;if(anim.t>(meshes.length>60?0.03:0.12)){anim.t=0;anim.shown++;anim.drop=55;
+  if(anim.shown>meshes.length){anim=null;$('play').textContent='▶ Montar de novo';$('prog').style.display='none';applyVis();return}}}
+ const m=meshes[Math.min(anim.shown,meshes.length)-1];
+ $('prog').textContent=`Caixa ${anim.shown} de ${meshes.length}`+(m?` · camada ${m.userData.k+1}`:'');
+ applyVis()}
+
+
+/* ---------- plaquinhas ---------- */
+function plaqCount(d){const p=plan(d);if(!p)return 1;return d.pal?Math.max(1,d.q):Math.max(1,Math.ceil(d.q/p.per))}
+function plaqList(){const out=[];for(const d of DATA){const n=plaqCount(d);for(let i=0;i<n;i++)out.push(d)}return out}
+function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function printInfo(){const n=plaqList().length;$('printInfo').textContent=`${n} plaquinhas · ${Math.ceil(n/4)} folhas A4`}
+function openPrint(){
+ const L=plaqList(),pages=[];for(let i=0;i<L.length;i+=4)pages.push(L.slice(i,i+4));
+ const cell=d=>{if(!d)return'<div class="plq"></div>';const sz=Math.min(9,44/(Math.max(d.sku.length,3)*0.72)),lz=Math.min(sz*0.6,38/(Math.max(String(d.lote).length,3)*0.72));return`<div class="plq"><div class="s" style="font-size:${sz}cqw">${esc(d.sku)}</div><div class="l" style="font-size:${lz}cqw">${esc(d.lote)}</div></div>`};
+ $('pvPages').innerHTML=pages.map(p=>`<div class="sheet">${[0,1,2,3].map(i=>cell(p[i])).join('')}</div>`).join('');
+ $('pvT').textContent=`${L.length} plaquinhas · ${pages.length} folhas A4`;$('pvS').textContent=(CONT?'Container '+CONT+' · ':'')+'4 por folha, A4 deitada';$('pvMsg').textContent='';
+ $('pv').classList.add('on')}
+$('printBtn').addEventListener('click',openPrint);
+$('pvClose').addEventListener('click',()=>$('pv').classList.remove('on'));
+$('pvPrint').addEventListener('click',()=>{try{window.print()}catch(e){}setTimeout(()=>{$('pvMsg').textContent='Se a janela de impressão não abriu aqui na prévia, ela abre normalmente no app do estoque.'},600)});
+
+/* ---------- eventos ---------- */
+const sel=$('sel');
+function fillSel(f=''){if(!DATA.length){DATA=[{sku:'EXEMPLO-01',lote:'000000',L:40,W:30,H:30,q:120,kg:8},{sku:'EXEMPLO-02',lote:'000000',L:56,W:42,H:30,q:24,kg:12,ti:4,hi:3},{sku:'EXEMPLO-03',lote:'000000',L:36,W:36,H:28,q:200,kg:4.5,ti:10,hi:5}];$('demo').hidden=false;setTimeout(printInfo,0)}const q=f.trim().toUpperCase();const opts=DATA.map((d,i)=>({d,i})).filter(o=>!q||o.d.sku.toUpperCase().includes(q));sel.innerHTML=opts.map(o=>{const n=plaqCount(o.d);return`<option value="${o.i}">${esc(o.d.sku)} · lote ${esc(o.d.lote)} · ${n} ${n===1?'plaquinha':'plaquinhas'}</option>`}).join('')||'<option value="">Nenhum SKU encontrado</option>';if(opts.length&&(!cur||!opts.some(o=>DATA[o.i]===cur)))select(opts[0].i);else if(cur)sel.value=DATA.indexOf(cur)}
+$('q').addEventListener('input',e=>fillSel(e.target.value));
+sel.addEventListener('change',()=>{if(sel.value!=='')select(+sel.value)});
+$('pals').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;palIdx=+b.dataset.i;anim=null;refresh()});
+$('pats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;patIdx=+b.dataset.i;anim=null;refresh()});
+$('play').addEventListener('click',play);
+$('exp').addEventListener('click',()=>{expT=expT?0:1;$('exp').classList.toggle('on',!!expT);$('exp').textContent=expT?'Juntar camadas':'Separar camadas'});
+$('rot').addEventListener('click',()=>{ctl.autoRotate=!ctl.autoRotate;$('rot').classList.toggle('on',ctl.autoRotate)});
+let topView=false;$('top').addEventListener('click',()=>{topView=!topView;$('top').classList.toggle('on',topView);$('top').textContent=topView?'Em 3D':'De cima';const y=ctl.target.y;if(topView){ctl.maxPolarAngle=Math.PI*0.49;cam.position.set(0.01,y+420,0.01)}else cam.position.set(260,y+150,300)});
+$('lv').addEventListener('input',e=>{showUpTo=+e.target.value;$('lvt').textContent=`${showUpTo}/${P.hi}`;anim=null;$('play').textContent='▶ Montar';$('prog').style.display='none';applyVis()});
+for(const id of['iL','iW','iH','iQ','iKg','iTi','iMax','iMC'])$(id).addEventListener('change',()=>{readInputs(false);compute();printInfo()});
+
+function resize(){const r=stage.getBoundingClientRect();R.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);
+const clock=new THREE.Clock();
+R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),0.05);
+ const target=expT;if(Math.abs(explode-target)>0.001){explode+=(target-explode)*Math.min(1,dt*8);applyVis()}
+ stepAnim(dt);ctl.update();R.render(S,cam)});
+$('hint').textContent='Arraste para girar · pinça ou rolagem para zoom';
+resize();
+$('cont').textContent=(CONT?'Container '+CONT+' · ':'')+'Montagem em pallets';printInfo();
+const startSku=U.get('sku');fillSel('');if(startSku){const i=DATA.findIndex(d=>d.sku===startSku);if(i>=0){select(i);sel.value=i}}
+}
+</script>
+</body>
+</html>
